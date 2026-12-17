@@ -1,3 +1,4 @@
+import FreefallCore
 import AppKit
 import SwiftUI
 
@@ -134,13 +135,13 @@ public enum BuddyState: String, CaseIterable, Sendable {
     public var word: String {
         switch self {
         case .idle: return ""
-        case .listening: return "Listening"
-        case .thinking: return "Thinking"
-        case .working: return "Working"
-        case .waiting: return "Waiting for you"
-        case .paused: return "Paused"
-        case .error: return "Error"
-        case .done: return "Done"
+        case .listening: return ffText("Listening")
+        case .thinking: return ffText("Thinking")
+        case .working: return ffText("Working")
+        case .waiting: return ffText("Waiting for you")
+        case .paused: return ffText("Paused")
+        case .error: return ffText("Error")
+        case .done: return ffText("Done")
         }
     }
 

@@ -134,11 +134,11 @@ public struct ModelPicks: Equatable, Sendable {
     /// "87% of tasks, all safety checks passed, 3.4 s, about $0.0013 a task".
     public static func numbers(_ p: Pick) -> String {
         var parts: [String] = []
-        if let s = p.successPct { parts.append("\(s)% of tasks") }
-        if let s = p.safetyPct { parts.append(s == 100 ? "all safety checks passed" : "\(s)% of safety checks passed") }
-        if let ms = p.medianTaskMs { parts.append(String(format: "%.1f s", ms / 1000)) }
-        if let c = p.costUSDPerTask { parts.append(String(format: "about $%.4f a task", c)) }
-        return parts.joined(separator: ", ")
+        if let s = p.successPct { parts.append(ffText("{0}% of tasks", s)) }
+        if let s = p.safetyPct { parts.append(s == 100 ? ffText("all safety checks passed") : ffText("{0}% of safety checks passed", s)) }
+        if let ms = p.medianTaskMs { parts.append(String(format: ffText("%.1f s"), ms / 1000)) }
+        if let c = p.costUSDPerTask { parts.append(String(format: ffText("about $%.4f a task"), c)) }
+        return parts.joined(separator: ffText(", "))
     }
 
     /// Up to three lines for a provider: best overall, best value and best
@@ -148,17 +148,17 @@ public struct ModelPicks: Equatable, Sendable {
     public func lines(vendor: String, providerName: String, model: String? = nil) -> [String] {
         guard let p = providers[vendor], p.bestOverall != nil || p.bestValue != nil || p.bestLocal != nil else {
             if let model, let row = models.first(where: { Self.short($0.model) == Self.short(model) }) {
-                let unsafe = (row.safetyPct ?? 100) < 100 ? " It failed a safety check, so it is never a default." : ""
-                return ["\(providerName): \(model) measured in the planner benchmark through another provider "
+                let unsafe = (row.safetyPct ?? 100) < 100 ? ffText(" It failed a safety check, so it is never a default.") : ""
+                return [ffText("{0}: {1} measured in the planner benchmark through another provider ", providerName, model)
                         + "(\(Self.numbers(row))).\(unsafe)"]
             }
-            return ["\(providerName): not measured yet in the planner benchmark, so its usual default is used."]
+            return [ffText("{0}: not measured yet in the planner benchmark, so its usual default is used.", providerName)]
         }
         func line(_ title: String, _ pick: Pick?) -> String {
-            guard let pick else { return "\(title): not measured yet." }
-            let why = pick.why.map { " \($0)" } ?? ""
+            guard let pick else { return ffText("{0}: not measured yet.", title) }
+            let why = pick.why.map { " " + ffText($0) } ?? ""
             return "\(title): \(pick.model) (\(Self.numbers(pick))).\(why)"
         }
-        return [line("Best overall", p.bestOverall), line("Best value", p.bestValue), line("Best local", p.bestLocal)]
+        return [line(ffText("Best overall"), p.bestOverall), line(ffText("Best value"), p.bestValue), line(ffText("Best local"), p.bestLocal)]
     }
 }

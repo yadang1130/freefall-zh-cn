@@ -296,7 +296,7 @@ public final class ClientSession {
             }
             if !t.start() {
                 if config.mode == .drive {
-                    events.disconnected("Drive requires Input Monitoring")
+                    events.disconnected(ffText("Drive requires Input Monitoring"))
                     return
                 }
                 events.log("input tap unavailable; user takeover detection is off")
@@ -367,7 +367,7 @@ public final class ClientSession {
 
     /// How long the brain has to answer session.create.
     var createdTimeout: Double = 10
-    public static let noAnswer = "The brain did not answer in time, so nothing was sent to it."
+    public static let noAnswer = ffText("The brain did not answer in time, so nothing was sent to it.")
 
     /// session.created arrived. The brain the app started must prove it holds
     /// the owner token first; anything else listening on its port gets no
@@ -376,7 +376,7 @@ public final class ClientSession {
         if let expected = expectedBrainProof {
             guard let proof = c.owner_proof, BrainLaunch.proofsMatch(proof, expected) else {
                 events.log("brain did not prove it is the one this app started; closing")
-                overlay?.model.showError("Another program answered as the brain")
+                overlay?.model.showError(ffText("Another program answered as the brain"))
                 events.disconnected(Self.unverifiedBrain)
                 close()
                 return false
@@ -392,7 +392,7 @@ public final class ClientSession {
         return true
     }
 
-    public static let unverifiedBrain = "Another program is answering on the brain's port and could not prove it is the brain Freefall started. Nothing was sent to it."
+    public static let unverifiedBrain = ffText("Another program is answering on the brain's port and could not prove it is the brain Freefall started. Nothing was sent to it.")
 
     /// A capturer for this session. A restart (Private mode retry) continues
     /// the numbering: the brain refuses a frame whose seq is not above the
@@ -419,7 +419,7 @@ public final class ClientSession {
                 self?.events.log(e)
                 if e.contains("target app exited") { self?.capturing = false }
                 if e == ScreenCapturer.needsAccessibility {
-                    self?.overlay?.model.showError("Allow Accessibility to share the screen")
+                    self?.overlay?.model.showError(ffText("Allow Accessibility to share the screen"))
                     self?.events.error(ErrorEvent(code: "accessibility", message: e))
                 }
             }
@@ -446,11 +446,11 @@ public final class ClientSession {
         let cause = error as NSError
         let message: String
         if !permitted {
-            message = "Check Screen Recording permission"
+            message = ffText("Check Screen Recording permission")
         } else if cause.domain == "Freefall", cause.code == 2 {
-            message = source.options.targetApp == nil ? "Choose an app to share" : "Show the shared app's window"
+            message = source.options.targetApp == nil ? ffText("Choose an app to share") : ffText("Show the shared app's window")
         } else {
-            message = "Screen capture failed. Try reconnecting."
+            message = ffText("Screen capture failed. Try reconnecting.")
         }
         events.log("capture failed: \(cause.domain) (\(cause.code))")
         // Launching any app can trigger a retry in Private mode.
@@ -933,7 +933,7 @@ public final class ClientSession {
                 // Blocked, or allowed and then not sent after all (stale target,
                 // repeat guard): no click comes, so the Drop goes back now.
                 if s.outcome == "block" || s.withdrawn == true { overlay?.model.cancelPreview() }
-                if s.outcome == "block" { overlay?.model.showError(s.reason ?? "Blocked for safety") }  // showError fits it in 40
+                if s.outcome == "block" { overlay?.model.showError(s.reason ?? ffText("Blocked for safety")) }  // showError fits it in 40
             }
         case EventType.confirmRequest:
             guard !takeoverPending else { return }
@@ -1335,7 +1335,7 @@ public final class ClientSession {
         // it then shows the error without the name.
         if let note = out.localNote {
             events.log("cmd \(cmd.cmd_id): \(note)")
-            if let o = overlay { o.model.showError(o.visibleToCapture ? "Blocked by another app" : note) }
+            if let o = overlay { o.model.showError(o.visibleToCapture ? ffText("Blocked by another app") : note) }
         }
         events.commandDone(cmd, out)
         if !queue.isEmpty {
@@ -1352,7 +1352,7 @@ public final class ClientSession {
         case .killAll:
             halt(nack: .escape)
             stopped = true
-            overlay?.model.set(state: .paused, text: "Stopped")
+            overlay?.model.set(state: .paused, text: ffText("Stopped"))
         }
     }
 

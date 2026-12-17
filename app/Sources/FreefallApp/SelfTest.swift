@@ -20,8 +20,8 @@ import SwiftUI
 /// asked, nothing on screen is recorded, and nothing is clicked or typed
 /// (Demo is always a dry run).
 ///
-/// Writes DIR/result.json, DIR/brain.log and three PNGs of the onboarding
-/// window (rendered from the app's own views, not a screen capture). Exits 0
+/// Writes DIR/result.json, DIR/brain.log and PNGs of the onboarding,
+/// settings and popover views (rendered off screen). Exits 0
 /// when the dry run finished.
 enum SelfTest {
     static let suite = "ai.freefall.app.selftest"
@@ -48,17 +48,22 @@ enum SelfTest {
         state.savedKeyAccounts = { [] }
         state.quietSessions = true
         state.brain.logURL = out.appendingPathComponent("brain.log")
-        result = ["bundle": Bundle.main.bundlePath, "port": port, "ok": false]
+        result = ["bundle": Bundle.main.bundlePath, "port": port, "ok": false,
+                  "interface_language": InterfaceLanguage.current, "settings_label": ffText("Settings")]
 
         // Onboarding, model page: pick the Demo model as the button does.
         let w = window(OnboardingView(state: state, flow: .walked(to: .agent)))
         state.useDemoModel()
+        let settings = window(SettingsView(state: state))
+        let popover = window(PopoverView(state: state))
         result["provider"] = state.provider
         result["provider_spec"] = state.providerSpec
         var disclosureRequests = 0
         state.showDisclosure = { disclosureRequests += 1 }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
             png(w, to: out.appendingPathComponent("onboarding-model.png"))
+            png(settings, to: out.appendingPathComponent("settings.png"))
+            png(popover, to: out.appendingPathComponent("popover.png"))
             // Onboarding, share page: the disclosure. Ask for the dry run
             // before accepting it: the gate must hold (no brain, no session,
             // so no frame) and ask for the disclosure instead.

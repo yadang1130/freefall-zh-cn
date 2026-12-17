@@ -44,47 +44,47 @@ public struct CompanionNotice: Equatable, Sendable {
         let short: String
         switch code {
         case "timeout":
-            short = "Took too long, so I stopped"
+            short = ffText("Took too long, so I stopped")
         case "stuck":
-            short = "Stuck on the same step, so I stopped"
+            short = ffText("Stuck on the same step, so I stopped")
         case "max_turns":
-            short = "Ran out of steps before finishing"
+            short = ffText("Ran out of steps before finishing")
         case "unverified":
-            short = "Done, but I could not confirm it"
+            short = ffText("Done, but I could not confirm it")
         case "instant":
-            short = "That command did not run"
+            short = ffText("That command did not run")
         case "insert":
-            short = "Insert did not run"
+            short = ffText("Insert did not run")
         case "agent_acting":
-            short = "Another agent is acting"
+            short = ffText("Another agent is acting")
         case "acting_lock":
-            short = "Cannot create the acting lock"
+            short = ffText("Cannot create the acting lock")
         case "audio", "audio_busy", "audio_empty":
-            short = "I could not hear that"
+            short = ffText("I could not hear that")
         case "capture_start":
-            short = "Screen capture stopped"
+            short = ffText("Screen capture stopped")
         default:
-            short = modelProblem(lower)?.short ?? "That did not work"
+            short = modelProblem(lower)?.short ?? ffText("That did not work")
         }
         return CompanionNotice(short: short, full: withNextStep(msg.isEmpty ? short : msg, code: code))
     }
 
     /// The next step for each model failure, in the words the brain uses
     /// (providers/base.py `next_step`).
-    static let keyStep = "Re-enter the key in Settings > Models."
-    static let quotaStep = "Wait a minute or pick another model."
-    static let slowStep = "Try again, or pick a faster model."
-    static let networkStep = "Check your connection or proxy, then try again."
+    static let keyStep = ffText("Re-enter the key in Settings > Models.")
+    static let quotaStep = ffText("Wait a minute or pick another model.")
+    static let slowStep = ffText("Try again, or pick a faster model.")
+    static let networkStep = ffText("Check your connection or proxy, then try again.")
 
     static func modelProblem(_ lower: String) -> (short: String, step: String)? {
         if lower.contains("401") || lower.contains("403") || lower.contains("api key") || lower.contains("unauthorized") {
-            return ("The model refused the key", keyStep)
+            return (ffText("The model refused the key"), keyStep)
         } else if lower.contains("429") || lower.contains("quota") || lower.contains("rate limit") {
-            return ("The model is busy or out of quota", quotaStep)
+            return (ffText("The model is busy or out of quota"), quotaStep)
         } else if lower.contains("timed out") || lower.contains("took longer") || lower.contains("timeout") {
-            return ("The model took too long", slowStep)
+            return (ffText("The model took too long"), slowStep)
         } else if lower.contains("connect") || lower.contains("network") || lower.contains("offline") {
-            return ("Could not reach the model", networkStep)
+            return (ffText("Could not reach the model"), networkStep)
         }
         return nil
     }
@@ -107,23 +107,23 @@ public struct CompanionNotice: Equatable, Sendable {
     public static func reconnecting(reason: String, attempt: Int, of total: Int) -> CompanionNotice {
         let why = reason.trimmingCharacters(in: .whitespacesAndNewlines)
         return CompanionNotice(
-            short: "Lost the brain. Reconnecting",
-            full: "Freefall lost its connection to the brain" + (why.isEmpty ? "" : " (\(why))")
-                + ". It is reconnecting by itself (try \(attempt) of \(total)). Nothing runs until it is back.")
+            short: ffText("Lost the brain. Reconnecting"),
+            full: ffText("Freefall lost its connection to the brain") + (why.isEmpty ? "" : " (\(why))")
+                + ffText(". It is reconnecting by itself (try {0} of {1}). Nothing runs until it is back.", attempt, total))
     }
 
     /// Back after a lost connection.
     public static let reconnected = CompanionNotice(
-        short: "Back online",
-        full: "Freefall is connected to the brain again. A task that was running when the connection dropped was stopped; ask again to run it.")
+        short: ffText("Back online"),
+        full: ffText("Freefall is connected to the brain again. A task that was running when the connection dropped was stopped; ask again to run it."))
 
     /// Every try failed: the user decides what next.
     public static func gaveUp(reason: String, tries: Int) -> CompanionNotice {
         let why = reason.trimmingCharacters(in: .whitespacesAndNewlines)
         return CompanionNotice(
-            short: "Can't reach the brain",
-            full: "Freefall could not reach the brain after \(tries) tries" + (why.isEmpty ? "" : " (\(why))")
-                + ". Check Settings > Brain, or ask again to try once more.")
+            short: ffText("Can't reach the brain"),
+            full: ffText("Freefall could not reach the brain after {0} tries", tries) + (why.isEmpty ? "" : " (\(why))")
+                + ffText(". Check Settings > Brain, or ask again to try once more."))
     }
 
     // MARK: - Live
@@ -136,23 +136,23 @@ public struct CompanionNotice: Equatable, Sendable {
     /// first, because the bubble cuts long text. For a setting it never says
     /// the voice stays here: a brain someone else started can ignore it.
     public static func liveRefused(model: LocalSpeechModel?, whisperServer: Bool) -> CompanionNotice {
-        let why = " Live streams your voice to its model."
+        let why = ffText(" Live streams your voice to its model.")
         if let model {
             return CompanionNotice(
-                short: "\(model.name) is picked: Live is off",
+                short: ffText("{0} is picked: Live is off", model.name),
                 full: (whisperServer
-                    ? "To use Live, in Settings > Voice choose Cloud for Speech recognition and turn off Voice stays on this Mac."
-                    : "To use Live, choose Cloud instead of \(model.name) in Settings > Voice > Speech recognition.") + why)
+                    ? ffText("To use Live, in Settings > Voice choose Cloud for Speech recognition and turn off Voice stays on this Mac.")
+                    : ffText("To use Live, choose Cloud instead of {0} in Settings > Voice > Speech recognition.", model.name)) + why)
         }
         if whisperServer {
             return CompanionNotice(
-                short: "Voice stays on this Mac: Live is off",
-                full: "To use Live, turn off Voice stays on this Mac in Settings > Voice." + why)
+                short: ffText("Voice stays on this Mac: Live is off"),
+                full: ffText("To use Live, turn off Voice stays on this Mac in Settings > Voice.") + why)
         }
         return CompanionNotice(
-            short: "The brain keeps voice local: Live is off",
-            full: "To use Live, start the brain with a cloud --stt, or set stt in ~/.config/freefall/config.toml. "
-                + "If you just changed Settings > Voice, try again in a moment.")
+            short: ffText("The brain keeps voice local: Live is off"),
+            full: ffText("To use Live, start the brain with a cloud --stt, or set stt in ~/.config/freefall/config.toml. ")
+                + ffText("If you just changed Settings > Voice, try again in a moment."))
     }
 }
 

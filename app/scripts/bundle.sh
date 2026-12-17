@@ -115,6 +115,14 @@ make_app() {
     cp "$icon" "$app/Contents/Resources/$(basename "$icon")"
   fi
   if [ "$name" = Freefall ]; then
+    for language in en zh-Hans; do
+      mkdir -p "$app/Contents/Resources/$language.lproj"
+      for table in Interface InfoPlist; do
+        strings="Localization/$language.lproj/$table.strings"
+        plutil -lint "$strings" >/dev/null
+        cp "$strings" "$app/Contents/Resources/$language.lproj/"
+      done
+    done
     # The benchmark's model picks (best overall, best value, best local per
     # provider), read by the app for its defaults and the Models page.
     cp ../src/freefall/model_picks.json "$app/Contents/Resources/model_picks.json"

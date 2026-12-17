@@ -1,0 +1,5 @@
+"NSAccessibilityUsageDescription" = "Freefall 需要辅助功能权限来代你点击和输入，并在你接手时停止操作。";
+"NSAppleEventsUsageDescription" = "Freefall 需要使用 Apple 事件来按你的指令控制 Mac 上的应用。";
+"NSMicrophoneUsageDescription" = "按住语音快捷键时，Freefall 会使用麦克风接收指令。";
+"NSScreenCaptureUsageDescription" = "Freefall 需要查看屏幕，以理解你的请求并检查操作结果。";
+"NSSpeechRecognitionUsageDescription" = "按住说话后，如果当前服务无法转写录音，Freefall 将使用 Apple 的本机语音识别，不会为此上传录音。";
