@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 fail() { printf '更新已停止。%s\n' "$*" >&2; exit 1; }
 audit() {
     python3 scripts/check_zh.py
+    python3 scripts/check_custom_provider.py
     for lang in en zh-Hans; do
         plutil -lint "app/Localization/$lang.lproj/"*.strings
     done
@@ -43,8 +44,13 @@ if [ "$mode" != --local ]; then
         echo '中文分支已包含此版本。'
     else
         # Check the same two commits without changing the index or working tree.
-        git merge-tree --write-tree HEAD "$upstream" ||
+        preview=$(git merge-tree --write-tree HEAD "$upstream") || {
+            printf '%s\n' "$preview" >&2
             fail "无法自动合并，工作区和已安装应用保持原样。请检查上面的冲突或 Git 错误，参阅 README.zh-CN.md。"
+        }
+        preview_tree=$(printf '%s\n' "$preview" | sed -n '1p')
+        python3 scripts/check_custom_provider.py --tree "$preview_tree" ||
+            fail "上游合并预演改动了自定义 Provider 接入点。工作区和已安装应用保持原样，请先前移植扩展再更新。"
         git merge --no-edit "$upstream" ||
             fail "合并未完成，请用 git status 查看详情。未开始安装。"
     fi

@@ -31,11 +31,14 @@ class OpenAIResponses:
     supports_images = True
     supports_audio_in = False
 
-    def __init__(self, model="gpt-6-luna", *, api_key=None, base_url="https://api.openai.com/v1"):
+    def __init__(self, model="gpt-6-luna", *, api_key=None, base_url="https://api.openai.com/v1",
+                 vendor="openai", key_env="OPENAI_API_KEY"):
         self.model = model
-        self.name = f"openai:{model}"
+        self.vendor = vendor
+        self.name = f"{vendor}:{model}"
         self.api_key = api_key
         self.base_url = base_url.rstrip("/")
+        self.key_env = key_env
 
     async def stream(self, messages: list[Message], *, images=(), tools=(), max_tokens=800):
         self.timing = StreamTiming()
@@ -48,14 +51,17 @@ class OpenAIResponses:
         }
         if tools:
             body["tools"] = [{"type": "function", **asdict(t)} for t in tools]
-        key = self.api_key or os.environ.get("OPENAI_API_KEY")
-        if not key:
+        key = self.api_key or (os.environ.get(self.key_env) if self.key_env else None)
+        if self.key_env and not key:
             raise ProviderError("no OpenAI API key (set OPENAI_API_KEY)")
+        headers = {"content-type": "application/json"}
+        if key:
+            headers["Authorization"] = f"Bearer {key}"
         async with httpx.AsyncClient(timeout=60) as client:
             async with client.stream(
                 "POST",
                 f"{self.base_url}/responses",
-                headers={"Authorization": f"Bearer {key}"},
+                headers=headers,
                 json=body,
             ) as response:
                 self.timing.mark_headers()
@@ -122,4 +128,15 @@ def create(model, config):
         model,
         api_key=config.api_key("openai"),
         base_url=config.base_url("openai") or "https://api.openai.com/v1",
+    )
+
+
+def create_compatible(model, config):
+    """Responses API on the generic OpenAI-compatible endpoint."""
+    return OpenAIResponses(
+        model,
+        api_key=config.api_key("openai-compatible"),
+        base_url=config.base_url("openai-compatible"),
+        vendor="openai-compatible",
+        key_env=None,
     )

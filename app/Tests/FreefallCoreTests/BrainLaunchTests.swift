@@ -25,6 +25,29 @@ import Testing
         #expect(!BrainLaunch.brainKeyAccounts(provider: "OpenAI", liveProvider: "openai:x").contains("OPENROUTER_API_KEY"))
     }
 
+    @Test func customProviderProfilesPersistWithoutSecretsAndReachOnlyTheirBrain() throws {
+        let suiteName = "freefall.tests.custom.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let profile = CustomProviderProfile(name: "Test Gateway \(UUID().uuidString)",
+                                            baseURL: "https://api.example.test/v1", defaultModel: "vision-model")
+        CustomProviderStore.save([profile], defaults: defaults)
+        #expect(CustomProviderStore.profiles(defaults: defaults) == [profile])
+        #expect(profile.provider().vendor == "openai-compatible")
+        let env = BrainLaunch.childEnvironment(base: ["OPENAI_COMPATIBLE_API_KEY": "inherited"],
+                                               keys: [profile.keyAccount: Self.fake], customProfile: profile)
+        #expect(env["FREEFALL_OPENAI_COMPATIBLE_BASE_URL"] == profile.normalizedBaseURL)
+        #expect(env["FREEFALL_OPENAI_COMPATIBLE_API_FORMAT"] == "chat-completions")
+        #expect(env["OPENAI_COMPATIBLE_API_KEY"] == Self.fake)
+        #expect(env[profile.keyAccount] == nil)
+        #expect(env["FREEFALL_APP_KEYS"] == "OPENAI_COMPATIBLE_API_KEY")
+        #expect(!String(data: try JSONEncoder().encode(profile), encoding: .utf8)!.contains(Self.fake))
+        #expect(profile.validationError(occupiedNames: []) == nil)
+        #expect(profile.validationError(occupiedNames: [profile.name]) != nil)
+        #expect(CustomProviderProfile(name: "Insecure", baseURL: "http://example.test/v1", defaultModel: "m")
+            .validationError(occupiedNames: []) != nil)
+    }
+
     @Test func childEnvironmentCarriesKeychainKeysAndStripsInheritedOnes() {
         // public #1220 (with #1250): only keys saved in the app reach its brain.
         let base = ["PATH": "/usr/bin", "OPENAI_API_KEY": "inherited", "openai_api_key": "lower",

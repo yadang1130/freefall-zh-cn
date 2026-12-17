@@ -83,6 +83,7 @@ CONFIG_PATHS = [
 CWD_CONFIG_UNTRUSTED = frozenset(
     {
         "base_urls",
+        "openai_compatible_api_format",
         "keys",
         "key_envs",
         "decider",
@@ -284,6 +285,9 @@ class Config:
     # "none" to turn thinking off on a server that thinks by default. "" =
     # not sent. OpenRouter, DeepSeek and Vercel never send it.
     reasoning_effort: str = ""
+    # API path for the generic OpenAI-compatible provider. Custom profiles in
+    # the macOS app set this in the brain process environment.
+    openai_compatible_api_format: str = "chat-completions"
 
     # storage
     runs_dir: str = "runs"
@@ -594,6 +598,12 @@ def load_config(
         raise ConfigError("data_dir cannot be blank (check FREEFALL_DATA_DIR or the config file)")
     if not cfg.runs_dir.strip():
         raise ConfigError("runs_dir cannot be blank (check --runs-dir, FREEFALL_RUNS_DIR or the config file)")
+    cfg.openai_compatible_api_format = cfg.openai_compatible_api_format.strip().lower()
+    if cfg.openai_compatible_api_format not in ("chat-completions", "responses"):
+        raise ConfigError(
+            "openai_compatible_api_format must be chat-completions or responses "
+            "(check FREEFALL_OPENAI_COMPATIBLE_API_FORMAT or the config file)"
+        )
     # A zero-length deque silently drops every frame. A turn needs at least one.
     if not 1 <= cfg.ring_size <= sys.maxsize:
         raise ConfigError(

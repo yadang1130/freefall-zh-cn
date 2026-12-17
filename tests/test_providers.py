@@ -4,9 +4,10 @@ import json
 import httpx
 import pytest
 
-from freefall.config import Config, load_config, split_spec
+from freefall.config import Config, ConfigError, load_config, split_spec
 from freefall.decide import get_decider
 from freefall.providers import _http, get_provider
+from freefall.providers import openai_responses
 from freefall.providers.base import Message, ProviderError
 from freefall.types import Frame
 
@@ -113,6 +114,20 @@ def test_openrouter_and_compatible(mock, monkeypatch):
     collect(local, images=())
     assert seen[1].url.host == "localhost" and seen[1].url.port == 11434
     assert "authorization" not in seen[1].headers
+
+
+def test_custom_openai_compatible_endpoint_streams_screen_and_uses_bearer_key(mock, monkeypatch):
+    seen = mock(lambda r: sse([{"choices": [{"delta": {"content": "ok"}}]}]))
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "fixture-custom-key")
+    cfg = Config(base_urls={"openai-compatible": "https://gateway.example/v1"})
+    provider = get_provider("openai-compatible:vision-model", cfg)
+    assert "".join(collect(provider)) == "ok"
+    request = seen[0]
+    assert request.url == "https://gateway.example/v1/chat/completions"
+    assert request.headers["authorization"] == "Bearer fixture-custom-key"
+    body = json.loads(request.content)
+    assert body["model"] == "vision-model" and body["stream"] is True
+    assert body["messages"][-1]["content"][0]["image_url"]["url"].startswith("data:image/jpeg;base64,")
 
 
 def test_ollama_uses_ollama_api_key_when_set(mock, monkeypatch):
@@ -223,6 +238,69 @@ def test_ollama_gateway_uses_a_separate_key_env(mock, monkeypatch, tmp_path):
     assert collect(get_provider("openai-compatible:fixture", config), images=()) == ["ok"]
     assert [r.url.port for r in seen] == [12345, 23456]
     assert [r.headers["authorization"] for r in seen] == ["Bearer fixture-ollama", "Bearer fixture-compatible"]
+
+
+def test_openai_compatible_responses_format_uses_its_own_key_and_url(monkeypatch):
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "fixture-compatible")
+    cfg = Config(
+        base_urls={"openai-compatible": "https://gateway.example/v1"},
+        openai_compatible_api_format="responses",
+    )
+    provider = get_provider("openai-compatible:vision-model", cfg)
+    assert provider.name == "openai-compatible:vision-model"
+    assert provider.base_url == "https://gateway.example/v1"
+    assert provider.api_key == "fixture-compatible"
+    assert provider.vendor == "openai-compatible"
+
+    seen = []
+
+    class Response:
+        headers = {"content-type": "text/event-stream"}
+        is_success = True
+
+        async def aiter_lines(self):
+            yield 'data: {"type":"response.output_text.delta","delta":"ok"}'
+            yield 'data: {"type":"response.completed","response":{"usage":{"input_tokens":2,"output_tokens":1}}}'
+
+    class Stream:
+        async def __aenter__(self):
+            return Response()
+
+        async def __aexit__(self, *args):
+            return None
+
+    class Client:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        def stream(self, method, url, *, headers, json):
+            seen.append((method, url, headers, json))
+            return Stream()
+
+    monkeypatch.setattr(openai_responses.httpx, "AsyncClient", Client)
+
+    async def run():
+        return [chunk async for chunk in provider.stream(MSGS, images=(FRAME,), max_tokens=12)]
+
+    assert asyncio.run(run()) == ["ok"]
+    method, url, headers, body = seen[0]
+    assert method == "POST" and url == "https://gateway.example/v1/responses"
+    assert headers["Authorization"] == "Bearer fixture-compatible"
+    assert body["model"] == "vision-model" and body["max_output_tokens"] == 12
+    assert body["input"][-1]["content"][-1]["type"] == "input_image"
+
+
+def test_openai_compatible_api_format_rejects_unknown_config(tmp_path):
+    path = tmp_path / "freefall.toml"
+    path.write_text('openai_compatible_api_format = "legacy"\n', encoding="utf-8")
+    with pytest.raises(ConfigError, match="must be chat-completions or responses"):
+        load_config(path)
 
 
 def test_working_directory_config_cannot_reroute_keys_or_weaken_checks(monkeypatch, tmp_path, capsys):

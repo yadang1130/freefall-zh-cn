@@ -4,11 +4,14 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from runpy import run_path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
+CHECKS = run_path(SCRIPTS / "check_custom_provider.py")["CHECKS"]
+
 pytestmark = pytest.mark.skipif(not (ROOT / "app").is_dir(), reason="needs macOS sources")
 
 
@@ -24,12 +27,16 @@ def git(directory, *args):
 def project(tmp_path):
     scripts = tmp_path / "scripts"
     scripts.mkdir()
-    for name in ("check_zh.py", "update-zh.sh"):
+    for name in ("check_zh.py", "check_custom_provider.py", "update-zh.sh"):
         shutil.copy2(SCRIPTS / name, scripts)
     shutil.copytree(ROOT / "app/Localization", tmp_path / "app/Localization")
-    sources = tmp_path / "app/Sources/FreefallApp"
-    sources.mkdir(parents=True)
-    (sources / "View.swift").write_text('Text(ffText("Settings"))\n')
+    (tmp_path / "app/Sources/FreefallApp").mkdir(parents=True)
+    (tmp_path / "app/Sources/FreefallApp/View.swift").write_text('Text(ffText("Settings"))\n')
+    for relative in CHECKS:
+        source = ROOT / relative
+        destination = tmp_path / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, destination)
     return tmp_path
 
 
@@ -83,6 +90,8 @@ def test_merge_only_protects_local_edits_and_stops_before_conflict(project):
     git(local, "remote", "add", "upstream", str(upstream))
     shutil.copytree(project / "scripts", local / "scripts")
     shutil.copytree(project / "app", local / "app")
+    shutil.copytree(project / "src", local / "src")
+    shutil.copytree(project / "tests", local / "tests")
     (local / "line").write_text("中文\n")
     commit(local, "translations")
     assert "分支" in update().stderr

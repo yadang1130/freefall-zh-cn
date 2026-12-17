@@ -48,7 +48,11 @@ public enum Disclosure {
     /// The planner's recipient as people read it: "OpenAI", or for a router
     /// that passes the request on, "OpenRouter (Google model)".
     public static func plannerName(provider: String, model: String?) -> String? {
-        guard let company = company(vendor: BrainLaunch.provider(named: provider).vendor) else { return nil }
+        let vendor = BrainLaunch.provider(named: provider).vendor
+        guard let company = company(vendor: vendor) else {
+            if vendor == "openai-compatible" { return "\(provider) API" }
+            return nil
+        }
         guard let model, let routed = modelCompany(model), routed != company else { return company }
         return "\(company) (\(routed) model)"
     }
@@ -246,6 +250,7 @@ public enum Disclosure {
     /// not on this Mac. nil: they stay on this Mac.
     public static func notesRecipient(provider: String, model: String?, localBaseURL: String?) -> String? {
         if BrainLaunch.provider(named: provider).vendor == "ollama" { return localServer(baseURL: localBaseURL) }
+        if BrainLaunch.provider(named: provider).vendor == "openai-compatible" { return "\(provider) API" }
         return plannerName(provider: provider, model: model)
     }
 

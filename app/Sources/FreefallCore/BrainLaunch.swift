@@ -59,8 +59,17 @@ public enum BrainLaunch {
                  defaultModel: "demo", keyHint: "A scripted model for a first look: no key, no network"),
     ]
 
+    /// Built-in providers plus the profiles the user added in Settings.
+    public static var availableProviders: [Provider] {
+        providers + CustomProviderStore.profiles().compactMap { profile in
+            guard !profile.normalizedName.isEmpty, !profile.normalizedModel.isEmpty,
+                  !profile.normalizedBaseURL.isEmpty else { return nil }
+            return profile.provider()
+        }
+    }
+
     /// Every Keychain account the app can store (Settings > Models > API keys).
-    public static var keyAccounts: [String] { providers.compactMap(\.keyAccount) }
+    public static var keyAccounts: [String] { availableProviders.compactMap(\.keyAccount) }
 
     /// The accounts handed to the brain the app starts: the selected
     /// provider's key, the Live model's key, and the OpenAI key, which the
@@ -97,11 +106,21 @@ public enum BrainLaunch {
     /// leaves a brain with stale keys behind. A brain started by hand keeps
     /// its own environment; this is only the app's launch.
     public static func childEnvironment(base: [String: String], keys: [String: String],
-                                        ownerToken: String? = nil) -> [String: String] {
+                                        ownerToken: String? = nil, providerName: String? = nil,
+                                        customProfile: CustomProviderProfile? = nil) -> [String: String] {
         var env = base.filter { !isInheritedAPIKeyEnv($0.key) }
         env.removeValue(forKey: ownerTokenEnv)  // only the token made for this launch
-        let given = keys.filter { !$0.value.isEmpty }
+        var given = keys.filter { !$0.value.isEmpty }
         for (k, v) in given { env[k] = v }
+        if let custom = customProfile ?? providerName.flatMap({ CustomProviderStore.profile(named: $0) }) {
+            env["FREEFALL_OPENAI_COMPATIBLE_BASE_URL"] = custom.normalizedBaseURL
+            env["FREEFALL_OPENAI_COMPATIBLE_API_FORMAT"] = custom.apiFormat.rawValue
+            if let key = given.removeValue(forKey: custom.keyAccount) {
+                env.removeValue(forKey: custom.keyAccount)
+                env["OPENAI_COMPATIBLE_API_KEY"] = key
+                given["OPENAI_COMPATIBLE_API_KEY"] = key
+            }
+        }
         if let ownerToken { env[ownerTokenEnv] = ownerToken }
         env["FREEFALL_APP_KEYS"] = given.keys.sorted().joined(separator: ",")
         env["FREEFALL_EXIT_WITH_APP"] = "1"
@@ -266,13 +285,15 @@ public enum BrainLaunch {
     /// another provider than the one selected now.
     public static func everyKeyAccount(stored: [String]) -> [String] {
         var out: [String] = []
-        let known = providers.compactMap(\.keyAccount) + ["GEMINI_API_KEY", "OPENAI_API_KEY"]
+        let known = keyAccounts + ["GEMINI_API_KEY", "OPENAI_API_KEY"]
         for a in known + stored where !a.isEmpty && !out.contains(a) { out.append(a) }
         return out
     }
 
     public static func provider(named name: String) -> Provider {
-        providers.first { $0.name.lowercased() == name.lowercased() } ?? providers[0]
+        providers.first { $0.name.lowercased() == name.lowercased() }
+            ?? CustomProviderStore.profile(named: name)?.provider()
+            ?? providers[0]
     }
 
     /// What to run once before the Local model works: the exact `ollama pull`

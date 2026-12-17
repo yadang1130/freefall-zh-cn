@@ -27,6 +27,7 @@ struct SettingsView: View {
     @ViewState var reportNote: String?
     @ViewState var noteApp = ""
     @ViewState var noteText = ""
+    @ViewState var profileToEdit: CustomProviderProfile?
     /// The app whose notes Remove is about to delete (asks first).
     @ViewState var removeNotesApp: String?
 
@@ -179,7 +180,7 @@ struct SettingsView: View {
                         state.model = ModelChoice.preselectedModel(provider: name)
                         state.brainSettingsChanged()
                     })) {
-                        ForEach(BrainLaunch.providers, id: \.name) { Text(ffText($0.name)).tag($0.name) }
+                        ForEach(BrainLaunch.availableProviders, id: \.name) { Text(ffText($0.name)).tag($0.name) }
                     }.labelsHidden().frame(width: 110)
                     TextField("", text: $state.model).font(T.mono).textFieldStyle(.roundedBorder).frame(width: 130)
                         .onSubmit { state.brainSettingsChanged() }
@@ -235,6 +236,27 @@ struct SettingsView: View {
                 if keyDraft.saveFailed { Text(ffText("Could not save to Keychain. Try again.")).foregroundStyle(.red) }
                 Text(ffText("Keys stay in your login Keychain. Freefall hands the selected model's key (and the OpenAI key, for voice) only to the brain it starts on this Mac, as that process's environment: never over the network, never to files or logs. Saving a key or changing the model restarts that brain. A brain you start yourself, or a remote one, uses its own environment."))
                     .font(T.callout).foregroundStyle(P.ink2)
+            }
+            Section(header: FormHeader(ffText("Custom providers"))) {
+                Text(ffText("Add OpenAI-compatible API services. Their address and model settings stay on this Mac. API keys are kept in your login Keychain."))
+                    .font(T.callout).foregroundStyle(P.ink2)
+                ForEach(state.customProviders) { profile in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(profile.normalizedName)
+                            Text("\(profile.normalizedBaseURL) · \(profile.normalizedModel)")
+                                .font(T.caption.monospaced()).foregroundStyle(P.ink2).lineLimit(1)
+                        }
+                        Spacer()
+                        Button(ffText("Edit")) { profileToEdit = profile }
+                    }
+                }
+                Button(ffText("Add custom provider")) {
+                    profileToEdit = CustomProviderProfile()
+                }
+            }
+            .sheet(item: $profileToEdit) { profile in
+                CustomProviderEditor(state: state, profile: profile)
             }
         }
     }

@@ -164,6 +164,9 @@ final class AppState: ObservableObject {
             if !pickingFirstModel { providerPickedForMe = false }  // a typed model is kept at the next launch too
         }
     }
+    @Published var customProviders: [CustomProviderProfile] {
+        didSet { CustomProviderStore.save(customProviders, defaults: defaults) }
+    }
     /// The provider came from `ModelChoice.firstWorking`, not from the user,
     /// so a better one found later (a Codex sign-in, a pulled Ollama model)
     /// may replace it. Any choice the user makes clears it.
@@ -450,6 +453,7 @@ final class AppState: ObservableObject {
         self.microphones = microphones
         self.mic = mic
         let d = store
+        customProviders = CustomProviderStore.profiles(defaults: d)
         // Not ⌃Space on a Mac where macOS switches the input source on it: the
         // default, and a saved ⌃Space once (the popover says so). Sample and
         // self-test settings keep the plain default.
@@ -610,7 +614,12 @@ final class AppState: ObservableObject {
     /// its config file); nil for the company's own API. The onboarding key
     /// check sends the key there, as the brain will.
     func brainBaseURL(vendor: String) -> String? {
-        Disclosure.baseURL(vendor: vendor, env: ProcessInfo.processInfo.environment, configText: brainConfigText)
+        if vendor == "openai-compatible",
+           BrainLaunch.provider(named: provider).vendor == vendor,
+           let custom = CustomProviderStore.profile(named: provider) {
+            return custom.normalizedBaseURL
+        }
+        return Disclosure.baseURL(vendor: vendor, env: ProcessInfo.processInfo.environment, configText: brainConfigText)
     }
 
     /// Who receives per-app notes (the planner only), named like the disclosure.
@@ -813,7 +822,7 @@ final class AppState: ObservableObject {
         let accounts = self.brainAccounts
         let read = self.brainKeys
         self.brain.ensure(brainURL: url, providerSpec: self.brainProviderSpec, arguments: self.brainArguments,
-                          keys: { read(accounts) }, done: done)
+                          providerName: self.provider, keys: { read(accounts) }, done: done)
     }
 
     /// No session can open (the brain did not start, for example after a
@@ -845,6 +854,42 @@ final class AppState: ObservableObject {
                 brain.stop()
                 DispatchQueue.main.async { self.connect() }
             }
+        }
+    }
+
+    /// Save endpoint metadata. Secrets are stored separately in the Keychain.
+    func saveCustomProvider(_ profile: CustomProviderProfile) -> String? {
+        let existing = customProviders.first { $0.id == profile.id }
+        let occupied = BrainLaunch.providers.map(\.name)
+            + customProviders.filter { $0.id != profile.id }.map(\.normalizedName)
+        if let error = profile.validationError(occupiedNames: occupied) { return error }
+        var updated = customProviders
+        if let index = updated.firstIndex(where: { $0.id == profile.id }) {
+            updated[index] = profile
+        } else {
+            updated.append(profile)
+        }
+        customProviders = updated
+        if provider == existing?.normalizedName || provider == profile.normalizedName {
+            if let existing, existing.normalizedName != profile.normalizedName {
+                provider = profile.normalizedName
+            }
+            if let existing, model == existing.normalizedModel {
+                model = profile.normalizedModel
+            }
+        }
+        return nil
+    }
+
+    /// Remove the endpoint and its API key from the login Keychain.
+    func deleteCustomProvider(id: UUID) {
+        guard let removed = customProviders.first(where: { $0.id == id }) else { return }
+        customProviders.removeAll { $0.id == id }
+        _ = KeychainStore.delete(account: removed.keyAccount)
+        if provider == removed.normalizedName {
+            provider = "Demo"
+            model = BrainLaunch.provider(named: "Demo").defaultModel
+            brainSettingsChanged()
         }
     }
 

@@ -128,13 +128,13 @@ public enum ModelChoice {
 
     public static func providerAfterSavingKey(current name: String, account: String) -> String? {
         guard BrainLaunch.provider(named: name).scripted else { return nil }
-        return BrainLaunch.providers.first { $0.keyAccount == account }?.name
+        return BrainLaunch.availableProviders.first { $0.keyAccount == account }?.name
     }
 
     /// Turning "Use my ChatGPT plan" off restores the provider from before,
     /// but never the Demo model (the user already chose a real one).
     public static func providerAfterChatGPTOff(previous: String?) -> String {
-        guard let previous, BrainLaunch.providers.contains(where: { $0.name == previous }),
+        guard let previous, BrainLaunch.availableProviders.contains(where: { $0.name == previous }),
               !BrainLaunch.provider(named: previous).scripted, previous != ChatGPTPlan.providerName
         else { return defaultProvider }
         return previous
