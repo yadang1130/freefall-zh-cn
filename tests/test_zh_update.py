@@ -64,7 +64,7 @@ def test_merge_only_protects_local_edits_and_stops_before_conflict(project):
 
     def identity(path):
         git(path, "config", "user.name", "Freefall test")
-        git(path, "config", "user.email", "test@example.invalid")
+        git(path, "config", "user.email", "test@example.com")
         git(path, "config", "commit.gpgsign", "false")
 
     def commit(path, message):
@@ -80,6 +80,7 @@ def test_merge_only_protects_local_edits_and_stops_before_conflict(project):
     commit(upstream, "base")
     git(project, "clone", "-q", str(upstream), str(local))
     identity(local)
+    git(local, "remote", "add", "upstream", str(upstream))
     shutil.copytree(project / "scripts", local / "scripts")
     shutil.copytree(project / "app", local / "app")
     (local / "line").write_text("中文\n")

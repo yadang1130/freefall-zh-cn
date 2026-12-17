@@ -15,7 +15,7 @@ case "$mode" in
     --check) audit; exit ;;
     --help|-h)
         echo '用法  ./scripts/update-zh.sh [--check | --local | --merge-only]'
-        echo '默认拉取 origin/main，合并到中文分支，检查翻译，构建并重启应用。'
+        echo '默认拉取官方 upstream/main，合并到中文分支，检查翻译，构建并重启应用。'
         echo '  --check       只检查当前语言包和界面文案'
         echo '  --local       跳过拉取与合并，重新构建、安装和启动'
         echo '  --merge-only  拉取、合并并检查翻译，跳过构建和安装'
@@ -31,9 +31,14 @@ status=$(git status --porcelain --untracked-files=normal)
 [ -z "$status" ] || fail "存在未提交的文件，请先用 git status 检查并保存修改。"
 
 if [ "$mode" != --local ]; then
-    echo '正在获取官方 main 分支…'
-    git fetch origin main
-    upstream=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
+    official_remote=${FREEFALL_OFFICIAL_REMOTE:-upstream}
+    if ! git remote get-url "$official_remote" >/dev/null 2>&1; then
+        [ "$official_remote" = upstream ] || fail "找不到官方远程仓库 ${official_remote}。"
+        git remote add upstream https://github.com/walidboulanouar/freefall.git
+    fi
+    echo "正在获取官方 main 分支（${official_remote}）…"
+    git fetch "$official_remote" main
+    upstream=$(git rev-parse --verify "$official_remote/main^{commit}")
     if git merge-base --is-ancestor "$upstream" HEAD; then
         echo '中文分支已包含此版本。'
     else

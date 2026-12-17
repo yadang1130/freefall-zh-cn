@@ -12,6 +12,8 @@
   <img src="https://img.shields.io/badge/macOS-14%2B-black?logo=apple" alt="macOS 14 or later">
 </p>
 
+<p align="center"><a href="README.zh-CN.md">简体中文说明</a> · <a href="https://github.com/walidboulanouar/freefall">官方仓库</a></p>
+
 <p align="center"><b>The #1 open-source alternative to OpenAI Skydive. Talk, it clicks.</b></p>
 
 <p align="center">
